@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — SBTG{% endblock %}
+
+{% block content %}
+<h1 class="card-title">Dashboard</h1>
+
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ total_users }}</div>
+        <div class="stat-label">Total workers</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ active_users }}</div>
+        <div class="stat-label">Active workers</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ total_sites }}</div>
+        <div class="stat-label">Sites</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ active_shifts|length }}</div>
+        <div class="stat-label">Active shifts</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2 class="card-title">👥 Active shifts</h2>
+    {% if active_shifts %}
+    <table>
+        <thead>
+            <tr>
+                <th>Worker</th>
+                <th>Site</th>
+                <th>Shift start</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in active_shifts %}
+            <tr>
+                <td>{{ item.user.full_name if item.user else '—' }}</td>
+                <td>{{ item.site.name if item.site else '—' }}</td>
+                <td>{{ item.start_local.strftime('%d.%m.%Y %H:%M') if item.start_local else '—' }}</td>
+                <td><span class="badge badge-active">active</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">No active shifts</div>
+    {% endif %}
+</div>
+{% endblock %}

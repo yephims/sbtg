@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Workers — SBTG{% endblock %}
+
+{% block content %}
+<div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+    <h2 class="card-title">👷 Workers</h2>
+    {% if current_user.role == 'admin' %}
+    <a href="/workers/new" class="btn btn-primary">+ Add worker</a>
+    {% endif %}
+</div>
+
+{% if workers %}
+<table>
+    <thead>
+        <tr>
+            <th>Full name</th>
+            <th>Telegram ID</th>
+            <th>Phone</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Approved</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for w in workers %}
+        <tr>
+            <td><strong>{{ w.full_name }}</strong></td>
+            <td>{{ w.telegram_id }}</td>
+            <td>{{ w.phone or '—' }}</td>
+            <td>{{ w.role }}</td>
+            <td>
+                {% if w.is_active %}
+                <span class="badge badge-active">Active</span>
+                {% else %}
+                <span class="badge badge-inactive">Blocked</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if w.is_approved %}
+                <span class="badge badge-active">Yes</span>
+                {% else %}
+                <span class="badge badge-pending">Pending</span>
+                {% endif %}
+            </td>
+            <td class="actions">
+                {% if current_user.role == 'admin' %}
+                <a href="/workers/{{ w.id }}/edit" class="btn btn-secondary btn-sm">Edit</a>
+                {% if w.is_active %}
+                <form action="/workers/{{ w.id }}/delete" method="post" style="display:inline;" onsubmit="return confirm('Block worker and close their active shifts?')">
+                    <button type="submit" class="btn btn-danger btn-sm">Block</button>
+                </form>
+                {% endif %}
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty">Workers not found</div>
+{% endif %}
+{% endblock %}

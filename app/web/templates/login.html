@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Login — SBTG{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 400px; margin: 0 auto;">
+    <h2 class="card-title">🔐 Web panel login</h2>
+    <p>To get access, use the <code>/panel</code> command in the Telegram bot.</p>
+    <p>The bot will send you a one-time link (valid for 5 minutes). Follow it to log in.</p>
+    <a href="/auth/login" class="btn btn-primary">Already have a link — log in</a>
+</div>
+{% endblock %}

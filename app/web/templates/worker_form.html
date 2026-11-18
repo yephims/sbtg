@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}{% if worker %}Edit worker{% else %}Create worker{% endif %} — SBTG{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 500px;">
+    <h2 class="card-title">
+        {% if worker %}Edit worker{% else %}New worker{% endif %}
+    </h2>
+    <form method="post" action="{% if worker %}/workers/{{ worker.id }}/edit{% else %}/workers/new{% endif %}">
+        <div class="form-group">
+            <label class="form-label">Telegram ID</label>
+            <input type="number" name="telegram_id" class="form-input" value="{{ worker.telegram_id if worker else '' }}" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Full name</label>
+            <input type="text" name="full_name" class="form-input" value="{{ worker.full_name if worker else '' }}" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="text" name="phone" class="form-input" value="{{ worker.phone if worker else '' }}" placeholder="+380XXXXXXXXXX">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Hourly rate (UAH)</label>
+            <input type="number" name="hourly_rate" class="form-input" value="{{ worker.hourly_rate if worker else '0' }}" step="0.01" min="0" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Role</label>
+            <select name="role" class="form-select">
+                <option value="worker" {% if worker and worker.role == 'worker' %}selected{% endif %}>Worker</option>
+                <option value="manager" {% if worker and worker.role == 'manager' %}selected{% endif %}>Manager</option>
+                <option value="admin" {% if worker and worker.role == 'admin' %}selected{% endif %}>Admin</option>
+            </select>
+        </div>
+        {% if worker %}
+        <div class="form-group">
+            <label class="form-label">Active</label>
+            <select name="is_active" class="form-select">
+                <option value="true" {% if worker.is_active %}selected{% endif %}>Yes</option>
+                <option value="false" {% if not worker.is_active %}selected{% endif %}>No (block)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Approved</label>
+            <select name="is_approved" class="form-select">
+                <option value="true" {% if worker.is_approved %}selected{% endif %}>Yes</option>
+                <option value="false" {% if not worker.is_approved %}selected{% endif %}>No</option>
+            </select>
+        </div>
+        {% endif %}
+        <div style="display:flex; gap:0.5rem; margin-top:1rem;">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a href="/workers" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

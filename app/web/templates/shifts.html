@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Shifts — SBTG{% endblock %}
+
+{% block content %}
+<div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+    <h2 class="card-title">📊 Shifts</h2>
+    <form method="get" action="/shifts/export" style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+        <label style="font-size:0.875rem; display:flex; align-items:center; gap:0.25rem;">
+            Month:
+            <select name="month" class="form-select" style="width:auto;">
+                {% for m in range(1, 13) %}
+                <option value="{{ m }}" {% if selected_month == m %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label style="font-size:0.875rem; display:flex; align-items:center; gap:0.25rem;">
+            Year:
+            <select name="year" class="form-select" style="width:auto;">
+                {% for y in range(selected_year - 2, selected_year + 3) %}
+                <option value="{{ y }}" {% if selected_year == y %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% if selected_site_id is not none %}
+        <input type="hidden" name="site_id" value="{{ selected_site_id }}">
+        {% endif %}
+        {% if selected_worker_id is not none %}
+        <input type="hidden" name="worker_id" value="{{ selected_worker_id }}">
+        {% endif %}
+        <button type="submit" class="btn btn-primary">Export timesheet XLSX</button>
+    </form>
+</div>
+
+<div class="card" style="margin-top:1rem;">
+    <form method="get" style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:end;">
+        <label style="display:flex; align-items:center; gap:0.25rem; font-size:0.875rem;">Site:
+            <select name="site_id" class="form-select" onchange="this.form.submit()">
+                <option value="">All sites</option>
+                {% for s in sites %}
+                <option value="{{ s.id }}" {% if selected_site_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label style="display:flex; align-items:center; gap:0.25rem; font-size:0.875rem;">Worker:
+            <select name="worker_id" class="form-select" onchange="this.form.submit()">
+                <option value="">All workers</option>
+                {% for w in workers %}
+                <option value="{{ w.id }}" {% if selected_worker_id == w.id %}selected{% endif %}>{{ w.full_name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label style="display:flex; align-items:center; gap:0.25rem; font-size:0.875rem;">Period:
+            <select name="date_filter" class="form-select" onchange="this.form.submit()">
+                <option value="all" {% if selected_date_filter == 'all' %}selected{% endif %}>All time</option>
+                <option value="today" {% if selected_date_filter == 'today' %}selected{% endif %}>Today</option>
+                <option value="week" {% if selected_date_filter == 'week' %}selected{% endif %}>Current week</option>
+                <option value="past_week" {% if selected_date_filter == 'past_week' %}selected{% endif %}>Last week</option>
+                <option value="month" {% if selected_date_filter == 'month' %}selected{% endif %}>Current month</option>
+                <option value="custom" {% if selected_date_filter == 'custom' %}selected{% endif %}>Custom period</option>
+            </select>
+        </label>
+        {% if selected_date_filter == 'custom' %}
+        <label style="display:flex; align-items:center; gap:0.25rem; font-size:0.875rem;">From:
+            <input type="date" name="date_from" class="form-input" value="{{ selected_date_from }}">
+        </label>
+        <label style="display:flex; align-items:center; gap:0.25rem; font-size:0.875rem;">To:
+            <input type="date" name="date_to" class="form-input" value="{{ selected_date_to }}">
+        </label>
+        {% endif %}
+    </form>
+</div>
+
+{% if shifts %}
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Worker</th>
+            <th>Site</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Worked</th>
+            <th>Status</th>
+            <th>Close reason</th>
+            <th>Description</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in shifts %}
+        <tr>
+            <td>{{ item.shift.id }}</td>
+            <td>{{ item.user.full_name if item.user else '—' }}</td>
+            <td>{{ item.site.name if item.site else '—' }}</td>
+            <td>{{ item.start_local.strftime('%d.%m.%Y %H:%M') if item.start_local else '—' }}</td>
+            <td>{{ item.end_local.strftime('%d.%m.%Y %H:%M') if item.end_local else '—' }}</td>
+            <td>{{ item.duration }}</td>
+            <td>
+                <span class="status-{{ item.shift.status }}">{{ item.shift.status }}</span>
+            </td>
+            <td>{{ item.shift.close_reason or '—' }}</td>
+            <td>{{ item.shift.description or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty">Shifts not found</div>
+{% endif %}
+{% endblock %}

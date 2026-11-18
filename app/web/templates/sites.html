@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Sites — SBTG{% endblock %}
+
+{% block content %}
+<div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+    <h2 class="card-title">🏗️ Sites</h2>
+    {% if current_user.role == 'admin' %}
+    <a href="/sites/new" class="btn btn-primary">+ Add site</a>
+    {% endif %}
+</div>
+
+{% if sites %}
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Address</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for site in sites %}
+        <tr>
+            <td><strong>{{ site.name }}</strong></td>
+            <td>{{ site.address or '—' }}</td>
+            <td>
+                {% if site.is_active %}
+                <span class="badge badge-active">Active</span>
+                {% else %}
+                <span class="badge badge-inactive">Archived</span>
+                {% endif %}
+            </td>
+            <td>{{ site.created_at.strftime('%d.%m.%Y %H:%M') if site.created_at else '—' }}</td>
+            <td class="actions">
+                {% if current_user.role == 'admin' %}
+                <a href="/sites/{{ site.id }}/edit" class="btn btn-secondary btn-sm">Edit</a>
+                <form action="/sites/{{ site.id }}/delete" method="post" style="display:inline;" onsubmit="return confirm('Archive site and close all its active shifts?')">
+                    <button type="submit" class="btn btn-danger btn-sm">Archive</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty">Sites not found</div>
+{% endif %}
+{% endblock %}
