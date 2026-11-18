@@ -29,6 +29,7 @@ SITES = [
 USERS = [
     {
         "telegram_id": 111111111,
+        "hourly_rate": 0.00,
         "full_name": "Ivan Petrenko",
         "phone": "+1 804 555 0142",
         "role": UserRole.ADMIN,
@@ -37,6 +38,7 @@ USERS = [
     },
     {
         "telegram_id": 222222222,
+        "hourly_rate": 0.00,
         "full_name": "Elena Sydorenko",
         "phone": "+1 757 555 0173",
         "role": UserRole.MANAGER,
@@ -45,6 +47,7 @@ USERS = [
     },
     {
         "telegram_id": 333333333,
+        "hourly_rate": 32.50,
         "full_name": "Mykola Kovalenko",
         "phone": "+1 703 555 0119",
         "role": UserRole.WORKER,
@@ -53,6 +56,7 @@ USERS = [
     },
     {
         "telegram_id": 444444444,
+        "hourly_rate": 28.00,
         "full_name": "Tetiana Melnyk",
         "phone": "+1 804 555 0188",
         "role": UserRole.WORKER,
@@ -61,6 +65,7 @@ USERS = [
     },
     {
         "telegram_id": 555555555,
+        "hourly_rate": 25.00,
         "full_name": "Petro Bondarenko",
         "phone": "+1 757 555 0164",
         "role": UserRole.WORKER,
@@ -105,9 +110,11 @@ async def seed() -> None:
                     role=user_data["role"].value,
                     is_active=user_data["is_active"],
                     is_approved=user_data["is_approved"],
+                    hourly_rate=user_data["hourly_rate"],
                 )
             else:
                 user = existing
+                user.hourly_rate = user_data["hourly_rate"]
             created_users[user_data["telegram_id"]] = user
         await session.commit()
 
@@ -159,14 +166,33 @@ async def seed() -> None:
         existing_photos = await photo_repo.get_by_shift(completed_shift.id)
         if not existing_photos:
             for i in range(3):
+                photo_path = f"media/{site2.id}/{yesterday_end.strftime('%Y-%m-%d')}/seed_photo_{i}.jpg"
+                _write_placeholder_photo(photo_path, label=f"Seed photo {i + 1}")
                 await photo_repo.create(
                     shift_id=completed_shift.id,
                     tg_file_id=f"seed_file_id_{i}",
-                    local_path=f"media/{site2.id}/{yesterday_end.strftime('%Y-%m-%d')}/seed_photo_{i}.jpg",
+                    local_path=photo_path,
                 )
             await session.commit()
 
     print("✅ Seed complete: sites, users, shifts and photos created")
+
+
+def _write_placeholder_photo(path: str, label: str) -> None:
+    """Создать простой JPEG-файл, чтобы фото из seed открывались в панели."""
+    from pathlib import Path
+
+    from PIL import Image, ImageDraw
+
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        return
+    img = Image.new("RGB", (640, 480), (230, 232, 235))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((40, 40, 600, 440), outline=(120, 130, 145), width=3)
+    draw.text((60, 220), label, fill=(60, 70, 85))
+    img.save(target, "JPEG", quality=85)
 
 
 def main() -> None:
