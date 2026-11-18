@@ -58,9 +58,9 @@ def build_timesheet_xlsx(shifts, workers, year: int, month: int) -> bytes:
     ws = wb.active
     ws.title = f"{year}-{month:02d}"
 
-    # 2) колонка A — «День»
+    # 2) колонка A — «Day»
     ws.merge_cells("A1:A2")
-    ws["A1"] = "День"
+    ws["A1"] = "Day"
     ws["A1"].font = HEAD_FONT
     ws["A1"].alignment = CENTER
     ws["A1"].border = BORDER
@@ -81,7 +81,7 @@ def build_timesheet_xlsx(shifts, workers, year: int, month: int) -> bytes:
         n = ws.cell(row=1, column=col, value=w.full_name)
         n.font, n.alignment = NAME_FONT, CENTER
 
-        for k, title in enumerate(("Объект", "Часы", "Сумма")):
+        for k, title in enumerate(("Site", "Hours", "Amount")):
             h = ws.cell(row=2, column=col + k, value=title)
             h.font, h.fill, h.alignment = HEAD_FONT, HEAD_FILL, CENTER
             h.border = BORDER
@@ -105,12 +105,12 @@ def build_timesheet_xlsx(shifts, workers, year: int, month: int) -> bytes:
                 row=row, column=col + 2, value=f"={l_hrs}{row}*{rate}"
             )
             h.number_format = "0.0#"
-            s_.number_format = "#,##0.00"
+            s_.number_format = '"$"#,##0.00'
             for x in (p, h, s_):
                 x.alignment = CENTER
                 x.border = BORDER
 
-        t0 = ws.cell(row=total_row, column=col, value="Итого")
+        t0 = ws.cell(row=total_row, column=col, value="Total")
         t1 = ws.cell(
             row=total_row,
             column=col + 1,
@@ -122,7 +122,7 @@ def build_timesheet_xlsx(shifts, workers, year: int, month: int) -> bytes:
             value=f"=SUM({l_sum}{first_row}:{l_sum}{last_row})",
         )
         t1.number_format = "0.0#"
-        t2.number_format = "#,##0.00"
+        t2.number_format = '"$"#,##0.00'
         for x in (t0, t1, t2):
             x.font = TOTAL_FONT
             x.alignment = CENTER

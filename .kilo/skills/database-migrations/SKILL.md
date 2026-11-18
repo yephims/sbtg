@@ -19,7 +19,7 @@ description: Работа со схемой БД PostgreSQL через SQLAlchem
 
 ## Ограничения
 - Стек: PostgreSQL 16 (Docker), SQLAlchemy 2.x async + asyncpg, Alembic.
-- Все времена хранить в UTC, показывать в таймзоне из конфига (по умолчанию Europe/Kyiv).
+- Все времена хранить в UTC, показывать в таймзоне из конфига (по умолчанию America/New_York).
 - Модели: User (telegram_id unique bigint, role enum worker/manager/admin, is_approved), Site, WorkShift, ShiftPhoto.
 - У одного пользователя не более одной активной смены (partial unique index).
 - Не удалять данные, Docker volumes и миграции без разрешения.

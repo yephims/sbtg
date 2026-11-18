@@ -20,49 +20,49 @@ from app.db.repositories.user_repository import UserRepository
 from app.db.session import async_session_maker
 
 SITES = [
-    {"name": "Объект «Центральный»", "address": "г. Київ, вул. Хрещатик, 1"},
-    {"name": "Объект «Південний»", "address": "г. Київ, вул. Хрещатик, 42"},
-    {"name": "Объект «Північний»", "address": "м. Бровари, вул. Кілева, 5"},
-    {"name": "Объект «Західний»", "address": "м. Ірпінь, вул. Завдока Чкалова, 10"},
+    {"name": "Richmond Downtown Site", "address": "100 E Main St, Richmond, VA 23219"},
+    {"name": "Norfolk Harbor Site", "address": "500 Waterside Dr, Norfolk, VA 23510"},
+    {"name": "Arlington Rosslyn Site", "address": "1800 N Lynn St, Arlington, VA 22209"},
+    {"name": "Virginia Beach Oceanfront Site", "address": "300 Atlantic Ave, Virginia Beach, VA 23451"},
 ]
 
 USERS = [
     {
         "telegram_id": 111111111,
-        "full_name": "Іван Іванович Петренко",
-        "phone": "+380501234567",
+        "full_name": "Ivan Petrenko",
+        "phone": "+1 804 555 0142",
         "role": UserRole.ADMIN,
         "is_active": True,
         "is_approved": True,
     },
     {
         "telegram_id": 222222222,
-        "full_name": "Олена Петрівна Сидоренко",
-        "phone": "+380671234567",
+        "full_name": "Elena Sydorenko",
+        "phone": "+1 757 555 0173",
         "role": UserRole.MANAGER,
         "is_active": True,
         "is_approved": True,
     },
     {
         "telegram_id": 333333333,
-        "full_name": "Микола Олексійович Коваленко",
-        "phone": "+380931234567",
+        "full_name": "Mykola Kovalenko",
+        "phone": "+1 703 555 0119",
         "role": UserRole.WORKER,
         "is_active": True,
         "is_approved": True,
     },
     {
         "telegram_id": 444444444,
-        "full_name": "Тетяна Василівна Мельник",
-        "phone": "+380661234567",
+        "full_name": "Tetiana Melnyk",
+        "phone": "+1 804 555 0188",
         "role": UserRole.WORKER,
         "is_active": True,
         "is_approved": True,
     },
     {
         "telegram_id": 555555555,
-        "full_name": "Петро Сергійович Бондаренко",
-        "phone": "+380509876543",
+        "full_name": "Petro Bondarenko",
+        "phone": "+1 757 555 0164",
         "role": UserRole.WORKER,
         "is_active": True,
         "is_approved": False,
@@ -150,7 +150,7 @@ async def seed() -> None:
                 close_reason=None,
                 status=ShiftStatus.COMPLETED.value,
             )
-            completed_shift.description = "Проведены бетонные работы, установлена опалубка"
+            completed_shift.description = "Concrete work completed, formwork installed"
             await session.commit()
         else:
             completed_shift = existing_completed

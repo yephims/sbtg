@@ -11,6 +11,9 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 from app.db.models import Site, User
 
+HOME_BUTTON = "🏠 Главное меню"
+BACK_BUTTON = "🔙 Назад"
+
 
 def main_menu_keyboard(has_active_shift: bool = False) -> ReplyKeyboardMarkup:
     """Главное меню сотрудника — всегда обе кнопки."""
@@ -25,7 +28,7 @@ def main_menu_keyboard(has_active_shift: bool = False) -> ReplyKeyboardMarkup:
 def back_keyboard() -> ReplyKeyboardMarkup:
     """Кнопка назад на любом уровне меню."""
     builder = ReplyKeyboardBuilder()
-    builder.button(text="🔙 Назад")
+    builder.button(text=BACK_BUTTON)
     return builder.as_markup(resize_keyboard=True)
 
 
@@ -80,6 +83,7 @@ def manager_menu_keyboard() -> ReplyKeyboardMarkup:
     builder.row(KeyboardButton(text="📸 Фото"))
     builder.row(KeyboardButton(text="👷 Работники"))
     builder.row(KeyboardButton(text="🌐 Веб-панель"))
+    builder.row(KeyboardButton(text=HOME_BUTTON))
     return builder.as_markup(resize_keyboard=True)
 
 
@@ -91,6 +95,7 @@ def admin_menu_keyboard() -> ReplyKeyboardMarkup:
     builder.row(KeyboardButton(text="👥 Пользователи"))
     builder.row(KeyboardButton(text="🔧 Управление объектами"))
     builder.row(KeyboardButton(text="🌐 Веб-панель"))
+    builder.row(KeyboardButton(text=HOME_BUTTON))
     return builder.as_markup(resize_keyboard=True)
 
 
@@ -230,11 +235,51 @@ def admin_shift_list_keyboard(shifts: list, site_id: int | str) -> InlineKeyboar
     builder = InlineKeyboardBuilder()
     for s in shifts:
         start_local = s.start_time.strftime("%d.%m %H:%M") if s.start_time else "?"
+        mark = " ✏️" if getattr(s, "is_manually_edited", False) else ""
         builder.button(
-            text=f"• {start_local} #{s.id}",
+            text=f"• {start_local} #{s.id}{mark}",
             callback_data=f"admin:shift:view:{s.id}",
         )
     builder.button(text="🔙 Назад", callback_data=f"admin:shifts:back:period:{site_id}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def my_shifts_keyboard(shifts: list) -> InlineKeyboardMarkup:
+    """Список смен сотрудника за неделю — каждая смена открывается по клику."""
+    from app.core.timeutils import utc_to_local
+
+    builder = InlineKeyboardBuilder()
+    for s in shifts:
+        start_local = utc_to_local(s.start_time) if s.start_time else None
+        start_text = start_local.strftime("%m/%d %H:%M") if start_local else "?"
+        mark = " ✏️" if getattr(s, "is_manually_edited", False) else ""
+        builder.button(
+            text=f"• {start_text}{mark}",
+            callback_data=f"shift:view:{s.id}",
+        )
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def shift_card_keyboard(shift_id: int, is_closed: bool) -> InlineKeyboardMarkup:
+    """Карточка смены: редактировать (только закрытая) и назад."""
+    builder = InlineKeyboardBuilder()
+    if is_closed:
+        builder.button(text="✏️ Редактировать", callback_data=f"shift:edit:{shift_id}")
+    builder.button(text="🔙 Назад", callback_data="shift:list")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def shift_edit_keyboard(shift_id: int) -> InlineKeyboardMarkup:
+    """Меню редактирования смены."""
+    builder = InlineKeyboardBuilder()
+    builder.button(text="📝 Описание", callback_data=f"shift:edit:desc:{shift_id}")
+    builder.button(text="🕒 Время начала", callback_data=f"shift:edit:start:{shift_id}")
+    builder.button(text="🕒 Время окончания", callback_data=f"shift:edit:end:{shift_id}")
+    builder.button(text="📸 Добавить фото", callback_data=f"shift:edit:photo:{shift_id}")
+    builder.button(text="🔙 Назад", callback_data=f"shift:view:{shift_id}")
     builder.adjust(1)
     return builder.as_markup()
 

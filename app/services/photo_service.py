@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from PIL import Image
 
@@ -15,7 +15,7 @@ class PhotoService:
     def get_photo_path(self, *, site_id: int, dt: datetime | None = None, filename: str = "photo.jpg") -> str:
         """Путь к фото: media/{site_id}/{YYYY-MM-DD}/{filename}."""
         if dt is None:
-            dt = datetime.now(UTC)
+            dt = datetime.now(timezone.utc)
         date_str = dt.strftime("%Y-%m-%d")
         return os.path.join(self.media_dir, str(site_id), date_str, filename)
 

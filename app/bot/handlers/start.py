@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from aiogram import F, Router
 from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from app.bot.keyboards import (
+    HOME_BUTTON,
     admin_menu_keyboard,
     main_menu_keyboard,
     manager_menu_keyboard,
@@ -29,13 +31,25 @@ def _registration_keyboard(user_id: int):
     return builder.as_markup()
 
 
+def role_menu_keyboard(user: User):
+    """Клавиатура главного меню по роли пользователя."""
+    role = str(user.role)
+    if role == "admin":
+        return admin_menu_keyboard()
+    if role == "manager":
+        return manager_menu_keyboard()
+    return main_menu_keyboard()
+
+
 @router.message(CommandStart())
 async def cmd_start(
     message: Message,
+    state: FSMContext,
     current_user: User | None,
     user_repo: UserRepository | None = None,
 ) -> None:
     """Обработка /start: регистрация нового пользователя или приветствие существующего."""
+    await state.clear()
     telegram_id = message.from_user.id
     full_name = message.from_user.full_name or "Неизвестный"
 
@@ -109,13 +123,7 @@ async def cmd_start(
         status = "✅ Активен" if user.is_active else "❌ Заблокирован"
         approved = "✅ Подтверждён" if user.is_approved else "⏳ Ожидает подтверждения"
 
-        user_role_str = str(user.role)
-        if user_role_str == "admin":
-            kb = admin_menu_keyboard()
-        elif user_role_str == "manager":
-            kb = manager_menu_keyboard()
-        else:
-            kb = main_menu_keyboard()
+        kb = role_menu_keyboard(user)
 
         await message.answer(
             f"Вы уже зарегистрированы.\n"
@@ -125,6 +133,16 @@ async def cmd_start(
             f"Используйте меню для работы со сменами.",
             reply_markup=kb,
         )
+
+
+@router.message(F.text == HOME_BUTTON)
+async def cmd_home(message: Message, state: FSMContext, current_user: User | None) -> None:
+    """Сброс текущего шага и возврат в главное меню."""
+    await state.clear()
+    if current_user is None:
+        await message.answer("Сначала зарегистрируйтесь через /start")
+        return
+    await message.answer("Главное меню:", reply_markup=role_menu_keyboard(current_user))
 
 
 def _phone_request_keyboard():

@@ -35,27 +35,27 @@ def test_reminder_constants() -> None:
     assert AUTO_CLOSE_MINUTE == 59
 
 
-def test_local_timezone_is_kyiv() -> None:
-    """Локальная таймзона — Europe/Kyiv."""
+def test_local_timezone_is_new_york() -> None:
+    """Локальная таймзона — America/New_York."""
     from zoneinfo import ZoneInfo
 
     from app.core.config import settings
 
     tz = ZoneInfo(settings.TIMEZONE)
-    assert str(tz) == "Europe/Kyiv"
+    assert str(tz) == "America/New_York"
 
 
 def test_auto_close_time_is_23_59_local() -> None:
-    """Автозакрытие設定 на 23:59 локального времени."""
+    """Автозакрытие настроено на 23:59 локального времени."""
     from zoneinfo import ZoneInfo
 
-    tz = ZoneInfo("Europe/Kyiv")
+    tz = ZoneInfo("America/New_York")
     now = datetime.now(tz)
     target = now.replace(hour=AUTO_CLOSE_HOUR, minute=AUTO_CLOSE_MINUTE, second=0, microsecond=0)
     target_utc = target.astimezone(timezone.utc)
 
     assert target_utc.tzinfo == timezone.utc
-    assert target_utc.hour in (20, 21)
+    assert target_utc.hour in (3, 4)
 
 
 def test_reminder_interval_is_30_minutes() -> None:

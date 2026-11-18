@@ -21,7 +21,7 @@
 ## Этап 3. Core
 - `app/core/config.py` (pydantic-settings, .env)
 - `app/core/logging.py` (loguru)
-- `app/core/timeutils.py` (UTC, timezone Europe/Kyiv)
+- `app/core/timeutils.py` (UTC, timezone America/New_York)
 - `app/core/security.py` (itsdangerous токены для /panel)
 
 **Критерии приёмки:**

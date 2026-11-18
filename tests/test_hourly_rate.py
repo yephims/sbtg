@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.db.models import User, UserRole
+from app.db.models import User
 from app.db.repositories.user_repository import UserRepository
 
 

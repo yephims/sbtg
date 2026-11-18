@@ -1,4 +1,4 @@
-"""Работа со временем: UTC в БД, Europe/Kyiv в интерфейсе."""
+"""Работа со временем: UTC в БД, America/New_York в интерфейсе."""
 
 from __future__ import annotations
 

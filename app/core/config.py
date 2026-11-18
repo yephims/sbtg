@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     BOT_TOKEN: str
     ADMIN_TELEGRAM_IDS: str = ""
     DATABASE_URL: str
-    TIMEZONE: str = "Europe/Kyiv"
+    TIMEZONE: str = "America/New_York"
     WEB_BASE_URL: str
     SECRET_KEY: str
     MEDIA_DIR: str = "./media"

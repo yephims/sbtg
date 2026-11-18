@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from io import BytesIO
+from zoneinfo import ZoneInfo
 
 import pytest
 from openpyxl import load_workbook
-from openpyxl.utils import get_column_letter
 
 from app.services.timesheet import build_timesheet_xlsx
-from app.core.timeutils import utc_to_local
 
 
 class _Site:
@@ -42,10 +41,9 @@ class _Shift:
         self.description = description
 
 
-def _make_tz_aware_utc(dt: datetime) -> datetime:
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+def _utc(*args: int) -> datetime:
+    """Собрать timezone-aware UTC-время из компонентов даты."""
+    return datetime(*args, tzinfo=timezone.utc)
 
 
 @pytest.fixture
@@ -62,8 +60,8 @@ def test_timesheet_merged_cells_and_headers(workers):
     site_b = _Site("Объект Б")
 
     shifts = [
-        _Shift(1, site_a, _make_tz_aware_utc(datetime(2026, 1, 15, 9, 0)), _make_tz_aware_utc(datetime(2026, 1, 15, 17, 0)), description=None),
-        _Shift(2, site_b, _make_tz_aware_utc(datetime(2026, 1, 15, 10, 0)), _make_tz_aware_utc(datetime(2026, 1, 15, 14, 0)), description=None),
+        _Shift(1, site_a, _utc(2026, 1, 15, 9, 0), _utc(2026, 1, 15, 17, 0), description=None),
+        _Shift(2, site_b, _utc(2026, 1, 15, 10, 0), _utc(2026, 1, 15, 14, 0), description=None),
     ]
 
     data = build_timesheet_xlsx(shifts=shifts, workers=workers, year=2026, month=1)
@@ -77,12 +75,12 @@ def test_timesheet_merged_cells_and_headers(workers):
     assert "E1:G1" in merged, f"E1:G1 не найден в {merged}"
 
     # Проверка заголовков строки 2
-    assert ws["B2"].value == "Объект"
-    assert ws["C2"].value == "Часы"
-    assert ws["D2"].value == "Сумма"
-    assert ws["E2"].value == "Объект"
-    assert ws["F2"].value == "Часы"
-    assert ws["G2"].value == "Сумма"
+    assert ws["B2"].value == "Site"
+    assert ws["C2"].value == "Hours"
+    assert ws["D2"].value == "Amount"
+    assert ws["E2"].value == "Site"
+    assert ws["F2"].value == "Hours"
+    assert ws["G2"].value == "Amount"
 
     # Проверка имён работников в строке 1
     assert ws["B1"].value == "Иванов Иван"
@@ -100,8 +98,8 @@ def test_timesheet_hours_and_formula(workers):
         _Shift(
             1,
             site_a,
-            _make_tz_aware_utc(datetime(2026, 1, 15, 9, 0)),
-            _make_tz_aware_utc(datetime(2026, 1, 15, 20, 30)),
+            _utc(2026, 1, 15, 9, 0),
+            _utc(2026, 1, 15, 20, 30),
         ),
     ]
 
@@ -120,12 +118,12 @@ def test_timesheet_hours_and_formula(workers):
 
 
 def test_timesheet_local_date(workers):
-    """Смена в 23:30 по Киеву попадает на день начала (не на следующий день по UTC)."""
+    """Смена в 23:30 по восточному времени попадает на день начала (не на следующий день по UTC)."""
     site_a = _Site("Объект А")
-    # 23:30 по Киеву (UTC+2 в октябре) = 21:30 UTC 15 января -> локальная дата 15 января
-    # Но в январе UTC+2, так что 23:30 Kyiv = 21:30 UTC
-    start_kyiv = datetime(2026, 1, 15, 23, 30, tzinfo=timezone(timedelta(hours=2)))
-    start_utc = start_kyiv.astimezone(timezone.utc)
+    # 23:30 EST (UTC-5 в январе) = 04:30 UTC следующего дня -> локальная дата 15 января
+    start_eastern = datetime(2026, 1, 15, 23, 30, tzinfo=ZoneInfo("America/New_York"))
+    start_utc = start_eastern.astimezone(timezone.utc)
+    assert start_utc.day == 16
 
     shifts = [
         _Shift(1, site_a, start_utc),
@@ -150,7 +148,7 @@ def test_timesheet_unclosed_shift(workers):
     """Незакрытая смена: объект есть, часов нет."""
     site_a = _Site("Объект А")
     shifts = [
-        _Shift(1, site_a, _make_tz_aware_utc(datetime(2026, 1, 10, 9, 0)), end_time=None),
+        _Shift(1, site_a, _utc(2026, 1, 10, 9, 0), end_time=None),
     ]
 
     data = build_timesheet_xlsx(shifts=shifts, workers=workers, year=2026, month=1)
@@ -171,8 +169,8 @@ def test_timesheet_two_shifts_same_day(workers):
     site_b = _Site("Объект Б")
 
     shifts = [
-        _Shift(1, site_a, _make_tz_aware_utc(datetime(2026, 1, 10, 9, 0)), _make_tz_aware_utc(datetime(2026, 1, 10, 13, 0))),  # 4 ч
-        _Shift(1, site_b, _make_tz_aware_utc(datetime(2026, 1, 10, 14, 0)), _make_tz_aware_utc(datetime(2026, 1, 10, 17, 0))),  # 3 ч
+        _Shift(1, site_a, _utc(2026, 1, 10, 9, 0), _utc(2026, 1, 10, 13, 0)),  # 4 ч
+        _Shift(1, site_b, _utc(2026, 1, 10, 14, 0), _utc(2026, 1, 10, 17, 0)),  # 3 ч
     ]
 
     data = build_timesheet_xlsx(shifts=shifts, workers=workers, year=2026, month=1)

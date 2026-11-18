@@ -22,6 +22,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import BIGINT
@@ -64,7 +65,9 @@ class User(Base):
     )
 
     shifts: Mapped[list[WorkShift]] = relationship(
-        back_populates="user", cascade="save-update, merge"
+        back_populates="user",
+        cascade="save-update, merge",
+        foreign_keys="WorkShift.user_id",
     )
     magic_tokens: Mapped[list[MagicToken]] = relationship(
         back_populates="user", cascade="save-update, merge"
@@ -117,11 +120,18 @@ class WorkShift(Base):
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     close_reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    is_manually_edited: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    edited_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    user: Mapped[User] = relationship(back_populates="shifts")
+    user: Mapped[User] = relationship(back_populates="shifts", foreign_keys=[user_id])
     site: Mapped[Site] = relationship(back_populates="shifts")
     photos: Mapped[list[ShiftPhoto]] = relationship(
         back_populates="shift", cascade="save-update, merge"

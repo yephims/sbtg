@@ -54,7 +54,7 @@ async def test_start_registers_new_worker() -> None:
     mock_settings.admin_ids_list = []
 
     with patch("app.bot.handlers.start.settings", mock_settings):
-        await cmd_start(message, user_repo=user_repo, current_user=None)
+        await cmd_start(message, state=AsyncMock(), user_repo=user_repo, current_user=None)
 
     user_repo.create.assert_awaited_once()
     kwargs = user_repo.create.await_args.kwargs
@@ -78,7 +78,7 @@ async def test_start_registers_new_admin() -> None:
     mock_settings.admin_ids_list = [999]
 
     with patch("app.bot.handlers.start.settings", mock_settings):
-        await cmd_start(message, user_repo=user_repo, current_user=None)
+        await cmd_start(message, state=AsyncMock(), user_repo=user_repo, current_user=None)
 
     kwargs = user_repo.create.await_args.kwargs
     assert kwargs["role"] == "admin"
@@ -94,7 +94,7 @@ async def test_start_blocked_user() -> None:
     blocked_user.is_approved = True
     blocked_user.full_name = "Blocked User"
 
-    await cmd_start(message, user_repo=MagicMock(), current_user=blocked_user)
+    await cmd_start(message, state=AsyncMock(), user_repo=MagicMock(), current_user=blocked_user)
 
     message.answer.assert_awaited_once_with(
         "Вы заблокированы. Обратитесь к администратору."
@@ -111,6 +111,6 @@ async def test_start_existing_active_user() -> None:
     existing_user.is_approved = True
     existing_user.full_name = "Existing User"
 
-    await cmd_start(message, user_repo=MagicMock(), current_user=existing_user)
+    await cmd_start(message, state=AsyncMock(), user_repo=MagicMock(), current_user=existing_user)
 
     message.answer.assert_awaited_once()

@@ -16,7 +16,7 @@ def test_defaults_from_env_example() -> None:
         "BOT_TOKEN": "123456:TEST-TOKEN",
         "ADMIN_TELEGRAM_IDS": "123456789",
         "DATABASE_URL": "postgresql+asyncpg://tracker:tracker@db:5432/tracker",
-        "TIMEZONE": "Europe/Kyiv",
+        "TIMEZONE": "America/New_York",
         "WEB_BASE_URL": "http://localhost:8000",
         "SECRET_KEY": "a" * 32,
         "MEDIA_DIR": "./media",
@@ -29,7 +29,7 @@ def test_defaults_from_env_example() -> None:
     assert settings.BOT_TOKEN == "123456:TEST-TOKEN"
     assert settings.admin_ids_list == [123456789]
     assert settings.DATABASE_URL == env["DATABASE_URL"]
-    assert settings.TIMEZONE == "Europe/Kyiv"
+    assert settings.TIMEZONE == "America/New_York"
     assert settings.WEB_BASE_URL == "http://localhost:8000"
     assert settings.SECRET_KEY == "a" * 32
     assert settings.MEDIA_DIR == "./media"

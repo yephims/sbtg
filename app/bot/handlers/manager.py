@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from sqlalchemy import select
 
+from app.bot.keyboards import BACK_BUTTON, main_menu_keyboard
 from app.core.timeutils import utc_to_local
 from app.db.models import Site, User, UserRole, WorkShift
 from app.db.repositories.shift_repository import ShiftRepository
@@ -18,6 +20,16 @@ router = Router()
 
 def _require_manager_or_admin(current_user) -> bool:
     return current_user is not None and current_user.role in (UserRole.MANAGER, UserRole.ADMIN)
+
+
+@router.message(F.text == BACK_BUTTON)
+async def back_to_main_menu(message: Message, state: FSMContext, current_user) -> None:
+    """Возврат из меню менеджера в главное меню."""
+    if not _require_manager_or_admin(current_user):
+        await message.answer("Доступно только менеджерам и администраторам.")
+        return
+    await state.clear()
+    await message.answer("Главное меню:", reply_markup=main_menu_keyboard())
 
 
 @router.message(F.text == "🌐 Веб-панель")

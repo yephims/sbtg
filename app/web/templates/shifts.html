@@ -84,6 +84,7 @@
             <th>Status</th>
             <th>Close reason</th>
             <th>Description</th>
+            <th>Manually edited</th>
         </tr>
     </thead>
     <tbody>
@@ -92,14 +93,21 @@
             <td>{{ item.shift.id }}</td>
             <td>{{ item.user.full_name if item.user else '—' }}</td>
             <td>{{ item.site.name if item.site else '—' }}</td>
-            <td>{{ item.start_local.strftime('%d.%m.%Y %H:%M') if item.start_local else '—' }}</td>
-            <td>{{ item.end_local.strftime('%d.%m.%Y %H:%M') if item.end_local else '—' }}</td>
+            <td>{{ item.start_local.strftime('%m/%d/%Y %I:%M %p') if item.start_local else '—' }}</td>
+            <td>{{ item.end_local.strftime('%m/%d/%Y %I:%M %p') if item.end_local else '—' }}</td>
             <td>{{ item.duration }}</td>
             <td>
                 <span class="status-{{ item.shift.status }}">{{ item.shift.status }}</span>
             </td>
             <td>{{ item.shift.close_reason or '—' }}</td>
             <td>{{ item.shift.description or '—' }}</td>
+            <td>
+                {% if item.shift.is_manually_edited %}
+                <span class="status-auto_closed">✏️ Yes</span>
+                {% else %}
+                —
+                {% endif %}
+            </td>
         </tr>
         {% endfor %}
     </tbody>

@@ -1,21 +1,28 @@
-"""Сервис смен: открытие, закрытие, блокировка пользователя, архивация объекта."""
+"""Сервис смен: открытие, закрытие, ручная правка, блокировка пользователя, архивация объекта."""
 
 from __future__ import annotations
+
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.timeutils import now_utc
+from app.core.timeutils import ensure_utc, now_utc
 from app.db.models import WorkShift
+from app.db.repositories.shift_photo_repository import ShiftPhotoRepository
 from app.db.repositories.shift_repository import ShiftRepository
 from app.db.repositories.site_repository import SiteRepository
 from app.db.repositories.user_repository import UserRepository
+
+MAX_SHIFT_HOURS = 24
+MAX_PHOTOS_PER_SHIFT = 10
 
 
 class ShiftService:
     def __init__(self, session: AsyncSession):
         self.session = session
         self.shift_repo = ShiftRepository(session)
+        self.photo_repo = ShiftPhotoRepository(session)
         self.user_repo = UserRepository(session)
         self.site_repo = SiteRepository(session)
 
@@ -74,6 +81,75 @@ class ShiftService:
             shift.description = description
         await self.session.commit()
         return shift
+
+    async def update_shift(
+        self,
+        *,
+        shift_id: int,
+        user_id: int,
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        description: str | None = None,
+    ):
+        """Ручная правка закрытой смены самим сотрудником.
+
+        Помечает смену как изменённую вручную (is_manually_edited, edited_at, edited_by_id).
+        """
+        shift = await self.shift_repo.get_by_id(shift_id)
+        if shift is None:
+            raise ValueError(f"Shift {shift_id} not found")
+        if shift.user_id != user_id:
+            raise ValueError(f"Shift {shift_id} belongs to another user")
+        if shift.closed_at is None:
+            raise ValueError(f"Shift {shift_id} is still active")
+
+        new_start = ensure_utc(start_time) if start_time is not None else shift.start_time
+        new_end = ensure_utc(end_time) if end_time is not None else shift.end_time
+        if new_end is None:
+            raise ValueError(f"Shift {shift_id} has no end time")
+        if new_end <= new_start:
+            raise ValueError("End time must be after start time")
+        if new_end - new_start > timedelta(hours=MAX_SHIFT_HOURS):
+            raise ValueError(f"Shift cannot be longer than {MAX_SHIFT_HOURS} hours")
+        if new_end > now_utc():
+            raise ValueError("End time cannot be in the future")
+
+        shift.start_time = new_start
+        shift.end_time = new_end
+        if description is not None:
+            shift.description = description
+        shift.is_manually_edited = True
+        shift.edited_at = now_utc()
+        shift.edited_by_id = user_id
+        await self.session.commit()
+        return shift
+
+    async def add_photo_to_shift(
+        self,
+        *,
+        shift_id: int,
+        user_id: int,
+        tg_file_id: str,
+        local_path: str,
+    ):
+        """Добавить фото к своей смене (не более MAX_PHOTOS_PER_SHIFT)."""
+        shift = await self.shift_repo.get_by_id(shift_id)
+        if shift is None:
+            raise ValueError(f"Shift {shift_id} not found")
+        if shift.user_id != user_id:
+            raise ValueError(f"Shift {shift_id} belongs to another user")
+
+        photos = await self.photo_repo.get_by_shift(shift_id)
+        if len(photos) >= MAX_PHOTOS_PER_SHIFT:
+            raise ValueError(f"Shift {shift_id} already has {MAX_PHOTOS_PER_SHIFT} photos")
+
+        photo = await self.photo_repo.create(
+            shift_id=shift_id,
+            tg_file_id=tg_file_id,
+            local_path=local_path,
+        )
+        await self.session.commit()
+        return photo
 
     async def block_user_and_close_shifts(self, *, user_id: int) -> int:
         """Заблокировать пользователя и закрыть все его активные смены в одной транзакции.

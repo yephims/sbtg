@@ -37,7 +37,7 @@ async def test_start_registers_new_worker_is_approved_false() -> None:
     mock_settings.admin_ids_list = []
 
     with patch("app.bot.handlers.start.settings", mock_settings):
-        await cmd_start(message, user_repo=user_repo, current_user=None)
+        await cmd_start(message, state=AsyncMock(), user_repo=user_repo, current_user=None)
 
     kwargs = user_repo.create.await_args.kwargs
     assert kwargs["telegram_id"] == 123
@@ -61,7 +61,7 @@ async def test_start_registers_admin_is_approved_true() -> None:
     mock_settings.admin_ids_list = [999]
 
     with patch("app.bot.handlers.start.settings", mock_settings):
-        await cmd_start(message, user_repo=user_repo, current_user=None)
+        await cmd_start(message, state=AsyncMock(), user_repo=user_repo, current_user=None)
 
     kwargs = user_repo.create.await_args.kwargs
     assert kwargs["role"] == "admin"
@@ -84,7 +84,7 @@ async def test_start_worker_gets_phone_request_keyboard() -> None:
     mock_settings.admin_ids_list = []
 
     with patch("app.bot.handlers.start.settings", mock_settings):
-        await cmd_start(message, user_repo=user_repo, current_user=None)
+        await cmd_start(message, state=AsyncMock(), user_repo=user_repo, current_user=None)
 
     # Проверяем, что отправлена клавиатура с запросом телефона
     call_args = message.answer.await_args

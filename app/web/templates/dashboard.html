@@ -41,7 +41,7 @@
             <tr>
                 <td>{{ item.user.full_name if item.user else '—' }}</td>
                 <td>{{ item.site.name if item.site else '—' }}</td>
-                <td>{{ item.start_local.strftime('%d.%m.%Y %H:%M') if item.start_local else '—' }}</td>
+                <td>{{ item.start_local.strftime('%m/%d/%Y %I:%M %p') if item.start_local else '—' }}</td>
                 <td><span class="badge badge-active">active</span></td>
             </tr>
             {% endfor %}

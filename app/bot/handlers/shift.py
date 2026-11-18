@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from aiogram import F, Router
 from aiogram.filters import Command
@@ -13,11 +14,16 @@ from sqlalchemy import select
 from app.bot.keyboards import (
     cancel_keyboard,
     main_menu_keyboard,
+    my_shifts_keyboard,
     photo_close_keyboard,
     photo_decision_keyboard,
+    shift_card_keyboard,
+    shift_edit_keyboard,
     sites_keyboard,
 )
+from app.bot.services.photo_saver import download_and_store_photo
 from app.bot.states import ShiftStates
+from app.core.config import settings
 from app.core.timeutils import now_utc, utc_to_local
 from app.db.models import Site, User, WorkShift
 from app.db.repositories.shift_photo_repository import ShiftPhotoRepository
@@ -282,22 +288,18 @@ async def confirm_close(callback: CallbackQuery, state: FSMContext) -> None:
             await callback.answer(str(e), show_alert=True)
             return
 
-        # Сохраняем фото в БД
+        # Сохраняем фото в БД и на диск
         photo_repo = ShiftPhotoRepository(session)
-        from app.core.timeutils import now_utc
-        from app.services.photo_service import PhotoService
-
-        photo_service = PhotoService()
         for file_id in photos:
-            target_path = photo_service.get_photo_path(
+            local_path = await download_and_store_photo(
+                bot=callback.bot,
+                file_id=file_id,
                 site_id=shift.site_id,
-                dt=now_utc(),
-                filename=f"{file_id[:12]}.jpg",
             )
             await photo_repo.create(
                 shift_id=shift.id,
                 tg_file_id=file_id,
-                local_path=target_path,
+                local_path=local_path,
             )
         await session.commit()
 
@@ -314,9 +316,10 @@ async def confirm_close(callback: CallbackQuery, state: FSMContext) -> None:
 
 @router.callback_query(F.data == "shift:cancel")
 async def shift_cancel(callback: CallbackQuery, state: FSMContext) -> None:
-    """Отмена любого шага FSM."""
+    """Отмена любого шага FSM с возвратом в главное меню."""
     await state.clear()
     await callback.message.edit_text("Действие отменено.")
+    await callback.message.answer("Главное меню:", reply_markup=main_menu_keyboard())
     await callback.answer()
 
 
@@ -372,7 +375,7 @@ async def my_current_shift(message: Message, current_user: User | None) -> None:
 
 @router.message(F.text == "📅 Мои смены за неделю")
 async def my_shifts_week(message: Message, current_user: User | None) -> None:
-    """Показать смены пользователя за последние 7 дней."""
+    """Показать смены пользователя за последние 7 дней списком с переходом в карточку."""
     if current_user is None:
         await message.answer("Сначала зарегистрируйтесь через /start")
         return
@@ -382,31 +385,355 @@ async def my_shifts_week(message: Message, current_user: User | None) -> None:
         week_ago = now - timedelta(days=7)
 
         result = await session.execute(
-            select(WorkShift).where(
+            select(WorkShift)
+            .where(
                 WorkShift.user_id == current_user.id,
                 WorkShift.start_time >= week_ago,
             )
+            .order_by(WorkShift.start_time.desc())
         )
         shifts = list(result.scalars().all())
 
-        if not shifts:
-            await message.answer("Нет смен за последние 7 дней.")
+    if not shifts:
+        await message.answer("Нет смен за последние 7 дней.")
+        return
+
+    await message.answer(
+        "📅 Ваши смены за неделю (нажмите на смену, чтобы открыть):",
+        reply_markup=my_shifts_keyboard(shifts),
+    )
+
+
+async def _shift_card_text(session, shift: WorkShift) -> str:
+    """Текст карточки смены."""
+    site_result = await session.execute(select(Site).where(Site.id == shift.site_id))
+    site = site_result.scalar_one_or_none()
+    photo_repo = ShiftPhotoRepository(session)
+    photos = await photo_repo.get_by_shift(shift.id)
+
+    start_local = utc_to_local(shift.start_time)
+    if shift.end_time:
+        end_local = utc_to_local(shift.end_time)
+        hours = (shift.end_time - shift.start_time).total_seconds() / 3600
+        end_text = f"{end_local:%m/%d/%Y %H:%M}"
+        hours_text = f"{hours:.2f} ч"
+    else:
+        end_text = "—"
+        hours_text = "—"
+
+    status_text = {
+        "active": "активна",
+        "completed": "завершена",
+        "auto_closed": "автозакрыта",
+    }.get(str(shift.status), str(shift.status))
+
+    lines = [
+        f"🕒 Смена #{shift.id}",
+        f"Объект: {site.name if site else '—'}",
+        f"Начало: {start_local:%m/%d/%Y %H:%M}",
+        f"Окончание: {end_text}",
+        f"Отработано: {hours_text}",
+        f"Статус: {status_text}",
+        f"Описание: {shift.description or '—'}",
+        f"Фото: {len(photos)}",
+    ]
+    if shift.is_manually_edited:
+        edited_local = utc_to_local(shift.edited_at) if shift.edited_at else None
+        edited_text = f" ({edited_local:%m/%d/%Y %H:%M})" if edited_local else ""
+        lines.append(f"✏️ Изменена вручную{edited_text}")
+    return "\n".join(lines)
+
+
+@router.callback_query(F.data == "shift:list")
+async def shift_list_back(callback: CallbackQuery, state: FSMContext, current_user: User | None) -> None:
+    """Вернуться к списку смен за неделю."""
+    await state.clear()
+    if current_user is None:
+        await callback.answer("Сначала зарегистрируйтесь через /start", show_alert=True)
+        return
+
+    async with async_session_maker() as session:
+        week_ago = now_utc() - timedelta(days=7)
+        result = await session.execute(
+            select(WorkShift)
+            .where(
+                WorkShift.user_id == current_user.id,
+                WorkShift.start_time >= week_ago,
+            )
+            .order_by(WorkShift.start_time.desc())
+        )
+        shifts = list(result.scalars().all())
+
+    if not shifts:
+        await callback.message.edit_text("Нет смен за последние 7 дней.")
+        await callback.answer()
+        return
+
+    await callback.message.edit_text(
+        "📅 Ваши смены за неделю (нажмите на смену, чтобы открыть):",
+        reply_markup=my_shifts_keyboard(shifts),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("shift:view:"))
+async def shift_card(callback: CallbackQuery, state: FSMContext, current_user: User | None) -> None:
+    """Карточка смены: объект, время, описание, фото."""
+    await state.clear()
+    if current_user is None:
+        await callback.answer("Сначала зарегистрируйтесь через /start", show_alert=True)
+        return
+
+    shift_id = int(callback.data.split(":")[2])
+    async with async_session_maker() as session:
+        shift = await session.get(WorkShift, shift_id)
+        if shift is None or shift.user_id != current_user.id:
+            await callback.answer("Смена не найдена.", show_alert=True)
+            return
+        text = await _shift_card_text(session, shift)
+        is_closed = shift.closed_at is not None
+
+    await callback.message.edit_text(
+        text,
+        reply_markup=shift_card_keyboard(shift_id, is_closed),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("shift:edit:"))
+async def shift_edit_menu(callback: CallbackQuery, state: FSMContext, current_user: User | None) -> None:
+    """Меню редактирования смены."""
+    await state.clear()
+    if current_user is None:
+        await callback.answer("Сначала зарегистрируйтесь через /start", show_alert=True)
+        return
+
+    parts = callback.data.split(":")
+    shift_id = int(parts[-1])
+
+    async with async_session_maker() as session:
+        shift = await session.get(WorkShift, shift_id)
+        if shift is None or shift.user_id != current_user.id:
+            await callback.answer("Смена не найдена.", show_alert=True)
+            return
+        if shift.closed_at is None:
+            await callback.answer("Активную смену редактировать нельзя.", show_alert=True)
             return
 
-        lines = ["📅 Ваши смены за неделю:"]
-        for s in shifts:
-            site_result = await session.execute(
-                select(Site).where(Site.id == s.site_id)
-            )
-            site = site_result.scalar_one_or_none()
-            start_local = utc_to_local(s.start_time)
-            status_text = {
-                "active": "активна",
-                "completed": "завершена",
-                "auto_closed": "автозакрыта",
-            }.get(s.status, s.status)
-            lines.append(
-                f"• {site.name if site else '—'}, {start_local:%d.%m %H:%M}, {status_text}"
-            )
+    await callback.message.edit_text(
+        "✏️ Редактирование смены\nВыберите, что изменить:",
+        reply_markup=shift_edit_keyboard(shift_id),
+    )
+    await callback.answer()
 
-    await message.answer("\n".join(lines))
+
+@router.callback_query(F.data.startswith("shift:edit:desc:"))
+async def shift_edit_description_start(
+    callback: CallbackQuery, state: FSMContext, current_user: User | None
+) -> None:
+    """Запрос нового описания смены."""
+    if current_user is None:
+        await callback.answer("Сначала зарегистрируйтесь через /start", show_alert=True)
+        return
+    shift_id = int(callback.data.split(":")[3])
+    await state.update_data(edit_shift_id=shift_id)
+    await state.set_state(ShiftStates.waiting_for_edit_description)
+    await callback.message.edit_text(
+        "Введите новое описание смены:",
+        reply_markup=shift_edit_keyboard(shift_id),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("shift:edit:start:"))
+async def shift_edit_start_start(
+    callback: CallbackQuery, state: FSMContext, current_user: User | None
+) -> None:
+    """Запрос нового времени начала смены."""
+    if current_user is None:
+        await callback.answer("Сначала зарегистрируйтесь через /start", show_alert=True)
+        return
+    shift_id = int(callback.data.split(":")[3])
+    await state.update_data(edit_shift_id=shift_id)
+    await state.set_state(ShiftStates.waiting_for_edit_start)
+    await callback.message.edit_text(
+        "Введите новое время начала в формате ММ/ДД/ГГГГ ЧЧ:ММ\n"
+        "Например: 11/18/2026 08:00",
+        reply_markup=shift_edit_keyboard(shift_id),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("shift:edit:end:"))
+async def shift_edit_end_start(
+    callback: CallbackQuery, state: FSMContext, current_user: User | None
+) -> None:
+    """Запрос нового времени окончания смены."""
+    if current_user is None:
+        await callback.answer("Сначала зарегистрируйтесь через /start", show_alert=True)
+        return
+    shift_id = int(callback.data.split(":")[3])
+    await state.update_data(edit_shift_id=shift_id)
+    await state.set_state(ShiftStates.waiting_for_edit_end)
+    await callback.message.edit_text(
+        "Введите новое время окончания в формате ММ/ДД/ГГГГ ЧЧ:ММ\n"
+        "Например: 11/18/2026 17:30",
+        reply_markup=shift_edit_keyboard(shift_id),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("shift:edit:photo:"))
+async def shift_edit_photo_start(
+    callback: CallbackQuery, state: FSMContext, current_user: User | None
+) -> None:
+    """Запрос фото для добавления к смене."""
+    if current_user is None:
+        await callback.answer("Сначала зарегистрируйтесь через /start", show_alert=True)
+        return
+    shift_id = int(callback.data.split(":")[3])
+    await state.update_data(edit_shift_id=shift_id)
+    await state.set_state(ShiftStates.waiting_for_edit_photo)
+    await callback.message.edit_text(
+        "Пришлите фото, которое нужно добавить к смене:",
+        reply_markup=shift_edit_keyboard(shift_id),
+    )
+    await callback.answer()
+
+
+def _parse_local_datetime(value: str) -> datetime:
+    """Разобрать 'ММ/ДД/ГГГГ ЧЧ:ММ' в timezone-aware UTC."""
+    parsed = datetime.strptime(value.strip(), "%m/%d/%Y %H:%M").replace(tzinfo=ZoneInfo(settings.TIMEZONE))
+    return parsed.astimezone(timezone.utc)
+
+
+async def _apply_shift_edit(
+    message: Message,
+    state: FSMContext,
+    current_user: User | None,
+    **kwargs,
+) -> None:
+    """Применить правку смены и показать обновлённую карточку."""
+    if current_user is None:
+        await message.answer("Сначала зарегистрируйтесь через /start")
+        return
+
+    data = await state.get_data()
+    shift_id = data.get("edit_shift_id")
+    if shift_id is None:
+        await state.clear()
+        await message.answer("Смена не выбрана. Откройте «Мои смены за неделю».")
+        return
+
+    async with async_session_maker() as session:
+        service = ShiftService(session)
+        try:
+            await service.update_shift(shift_id=shift_id, user_id=current_user.id, **kwargs)
+        except ValueError as e:
+            await message.answer(f"Не удалось сохранить: {e}")
+            return
+
+        shift = await session.get(WorkShift, shift_id)
+        text = await _shift_card_text(session, shift)
+
+    await state.clear()
+    await message.answer(text, reply_markup=shift_card_keyboard(shift_id, True))
+
+
+@router.message(ShiftStates.waiting_for_edit_description)
+async def shift_edit_description_save(
+    message: Message, state: FSMContext, current_user: User | None
+) -> None:
+    """Сохранить новое описание смены."""
+    description = (message.text or "").strip()
+    if not description:
+        await message.answer("Описание не может быть пустым. Введите текст:")
+        return
+    await _apply_shift_edit(message, state, current_user, description=description)
+
+
+@router.message(ShiftStates.waiting_for_edit_start)
+async def shift_edit_start_save(
+    message: Message, state: FSMContext, current_user: User | None
+) -> None:
+    """Сохранить новое время начала смены."""
+    try:
+        start_time = _parse_local_datetime(message.text or "")
+    except ValueError:
+        await message.answer("Неверный формат. Введите как 11/18/2026 08:00")
+        return
+    await _apply_shift_edit(message, state, current_user, start_time=start_time)
+
+
+@router.message(ShiftStates.waiting_for_edit_end)
+async def shift_edit_end_save(
+    message: Message, state: FSMContext, current_user: User | None
+) -> None:
+    """Сохранить новое время окончания смены."""
+    try:
+        end_time = _parse_local_datetime(message.text or "")
+    except ValueError:
+        await message.answer("Неверный формат. Введите как 11/18/2026 17:30")
+        return
+    await _apply_shift_edit(message, state, current_user, end_time=end_time)
+
+
+@router.message(ShiftStates.waiting_for_edit_photo, F.photo)
+async def shift_edit_photo_save(
+    message: Message, state: FSMContext, current_user: User | None
+) -> None:
+    """Скачать фото и добавить его к смене."""
+    if current_user is None:
+        await message.answer("Сначала зарегистрируйтесь через /start")
+        return
+
+    data = await state.get_data()
+    shift_id = data.get("edit_shift_id")
+    if shift_id is None:
+        await state.clear()
+        await message.answer("Смена не выбрана. Откройте «Мои смены за неделю».")
+        return
+
+    file_id = message.photo[-1].file_id
+
+    async with async_session_maker() as session:
+        shift = await session.get(WorkShift, shift_id)
+        if shift is None or shift.user_id != current_user.id:
+            await state.clear()
+            await message.answer("Смена не найдена.")
+            return
+        site_id = shift.site_id
+
+        try:
+            local_path = await download_and_store_photo(
+                bot=message.bot,
+                file_id=file_id,
+                site_id=site_id,
+            )
+            service = ShiftService(session)
+            await service.add_photo_to_shift(
+                shift_id=shift_id,
+                user_id=current_user.id,
+                tg_file_id=file_id,
+                local_path=local_path,
+            )
+        except ValueError as e:
+            await message.answer(f"Не удалось добавить фото: {e}")
+            return
+
+        shift = await session.get(WorkShift, shift_id)
+        text = await _shift_card_text(session, shift)
+
+    await state.clear()
+    await message.answer(text, reply_markup=shift_card_keyboard(shift_id, True))
+
+
+@router.message(ShiftStates.waiting_for_edit_photo)
+async def shift_edit_photo_no_photo(message: Message, state: FSMContext) -> None:
+    """Не-фото сообщение в состоянии добавления фото."""
+    data = await state.get_data()
+    shift_id = data.get("edit_shift_id")
+    await message.answer(
+        "Пришлите фото или вернитесь назад:",
+        reply_markup=shift_edit_keyboard(shift_id) if shift_id else None,
+    )

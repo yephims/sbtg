@@ -10,6 +10,10 @@ class ShiftStates(StatesGroup):
     waiting_for_description = State()  # описание работ при закрытии
     waiting_for_photo_decision = State()  # спрашиваем, добавлять ли фото
     waiting_for_photo = State()  # фото при закрытии
+    waiting_for_edit_description = State()  # новое описание смены
+    waiting_for_edit_start = State()  # новое время начала смены
+    waiting_for_edit_end = State()  # новое время окончания смены
+    waiting_for_edit_photo = State()  # фото при ручной правке смены
 
 
 class AdminStates(StatesGroup):

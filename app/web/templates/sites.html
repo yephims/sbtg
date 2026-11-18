@@ -33,7 +33,7 @@
                 <span class="badge badge-inactive">Archived</span>
                 {% endif %}
             </td>
-            <td>{{ site.created_at.strftime('%d.%m.%Y %H:%M') if site.created_at else '—' }}</td>
+            <td>{{ site.created_at.strftime('%m/%d/%Y %I:%M %p') if site.created_at else '—' }}</td>
             <td class="actions">
                 {% if current_user.role == 'admin' %}
                 <a href="/sites/{{ site.id }}/edit" class="btn btn-secondary btn-sm">Edit</a>

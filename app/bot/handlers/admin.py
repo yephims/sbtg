@@ -115,11 +115,12 @@ class AdminService:
 
 
 @router.message(Command("admin"))
-@router.message(F.text == "🔙 На返")
-async def admin_menu(message: Message, current_user: User | None) -> None:
+@router.message(F.text == "🔙 Назад")
+async def admin_menu(message: Message, state: FSMContext, current_user: User | None) -> None:
     if not _require_admin(current_user):
         await message.answer("Доступно только администраторам.")
         return
+    await state.clear()
     await message.answer("Админ-меню:", reply_markup=admin_menu_keyboard())
 
 
@@ -263,7 +264,7 @@ async def admin_users_view(callback: CallbackQuery, state: FSMContext) -> None:
             f"Телеграм ID: {user.telegram_id}\n"
             f"Внутренний ID: {user.id}\n"
             f"Роль: {user.role}\n"
-            f"Ставка: {float(user.hourly_rate):.2f} грн/ч\n"
+            f"Ставка: ${float(user.hourly_rate):.2f}/ч\n"
             f"Активен: {active_emoji}\n"
             f"Подтвержден: {approved_emoji}\n\n"
             f"Выберите действие:",
@@ -354,7 +355,7 @@ async def admin_set_rate(callback: CallbackQuery, state: FSMContext, current_use
     await state.update_data(target_user_id=user_id)
     await state.set_state(AdminStates.waiting_for_hourly_rate)
     await callback.message.edit_text(
-        "Введите новую ставку за час (грн):\n"
+        "Введите новую ставку за час (USD):\n"
         "Текущая ставка будет обновлена после ввода.",
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[[
@@ -408,7 +409,7 @@ async def process_hourly_rate(message: Message, state: FSMContext, current_user:
 
     await state.clear()
     await message.answer(
-        f"Ставка для {user.full_name} установлена: {rate:.2f} грн/ч",
+        f"Ставка для {user.full_name} установлена: ${rate:.2f}/ч",
         reply_markup=admin_menu_keyboard(),
     )
 
@@ -856,6 +857,10 @@ async def admin_shift_view(callback: CallbackQuery) -> None:
         text += f"Комментарий: {shift.description}\n"
     if photos:
         text += f"\nФото: {len(photos)} шт."
+    if shift.is_manually_edited:
+        edited_local = utc_to_local(shift.edited_at) if shift.edited_at else None
+        edited_text = f" ({edited_local:%m/%d/%Y %H:%M})" if edited_local else ""
+        text += f"\n✏️ Изменена вручную{edited_text}"
 
     await callback.message.edit_text(
         text,

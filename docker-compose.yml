@@ -24,7 +24,7 @@ services:
       - BOT_TOKEN
       - ADMIN_TELEGRAM_IDS
       - DATABASE_URL=postgresql+asyncpg://tracker:tracker@db:5432/tracker
-      - TIMEZONE=Europe/Kyiv
+      - TIMEZONE=America/New_York
       - WEB_BASE_URL=http://localhost:8000
       - SECRET_KEY
       - MEDIA_DIR=/app/media
@@ -46,7 +46,7 @@ services:
       - BOT_TOKEN
       - ADMIN_TELEGRAM_IDS
       - DATABASE_URL=postgresql+asyncpg://tracker:tracker@db:5432/tracker
-      - TIMEZONE=Europe/Kyiv
+      - TIMEZONE=America/New_York
       - WEB_BASE_URL=http://localhost:8000
       - SECRET_KEY
       - MEDIA_DIR=/app/media
@@ -55,7 +55,7 @@ services:
       - LOG_LEVEL=INFO
     volumes:
       - ./media:/app/media
-    command: uvicorn app.web.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn app.web.main:app --host 0.0.0.0 --port 8000
 
 volumes:
   postgres_data:

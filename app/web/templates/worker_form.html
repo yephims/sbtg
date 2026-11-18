@@ -21,7 +21,7 @@
             <input type="text" name="phone" class="form-input" value="{{ worker.phone if worker else '' }}" placeholder="+380XXXXXXXXXX">
         </div>
         <div class="form-group">
-            <label class="form-label">Hourly rate (UAH)</label>
+            <label class="form-label">Hourly rate (USD)</label>
             <input type="number" name="hourly_rate" class="form-input" value="{{ worker.hourly_rate if worker else '0' }}" step="0.01" min="0" required>
         </div>
         <div class="form-group">
