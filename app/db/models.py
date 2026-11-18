@@ -9,8 +9,10 @@ try:
     from enum import StrEnum  # Python 3.11+
 except ImportError:  # pragma: no cover
     class StrEnum(str, Enum):  # type: ignore[misc,no-redef]  # noqa: UP042
-        """Fallback StrEnum for Python < 3.11."""
-        pass
+        """Fallback StrEnum for Python < 3.11: str() returns the value, as in 3.11+."""
+
+        def __str__(self) -> str:
+            return str(self.value)
 
 from sqlalchemy import (
     Boolean,

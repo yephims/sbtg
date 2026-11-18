@@ -25,6 +25,16 @@ def main_menu_keyboard(has_active_shift: bool = False) -> ReplyKeyboardMarkup:
     return builder.as_markup(resize_keyboard=True)
 
 
+def role_menu_keyboard(user: User) -> ReplyKeyboardMarkup:
+    """Главное меню по роли: админ и менеджер не получают меню сотрудника со сменами."""
+    role = str(user.role)
+    if role == "admin":
+        return admin_menu_keyboard()
+    if role == "manager":
+        return manager_menu_keyboard()
+    return main_menu_keyboard()
+
+
 def back_keyboard() -> ReplyKeyboardMarkup:
     """Кнопка назад на любом уровне меню."""
     builder = ReplyKeyboardBuilder()

@@ -11,7 +11,7 @@ from app.bot.keyboards import (
     HOME_BUTTON,
     admin_menu_keyboard,
     main_menu_keyboard,
-    manager_menu_keyboard,
+    role_menu_keyboard,
 )
 from app.core.config import settings
 from app.db.models import User, UserRole
@@ -29,16 +29,6 @@ def _registration_keyboard(user_id: int):
     builder.button(text="❌ Отклонить", callback_data=f"reg:reject:{user_id}")
     builder.adjust(2)
     return builder.as_markup()
-
-
-def role_menu_keyboard(user: User):
-    """Клавиатура главного меню по роли пользователя."""
-    role = str(user.role)
-    if role == "admin":
-        return admin_menu_keyboard()
-    if role == "manager":
-        return manager_menu_keyboard()
-    return main_menu_keyboard()
 
 
 @router.message(CommandStart())

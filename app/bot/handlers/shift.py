@@ -30,6 +30,7 @@ from app.db.repositories.shift_photo_repository import ShiftPhotoRepository
 from app.db.repositories.shift_repository import ShiftRepository
 from app.db.repositories.site_repository import SiteRepository
 from app.db.session import async_session_maker
+from app.services.shift_service import ShiftService as CoreShiftService
 
 router = Router()
 
@@ -500,7 +501,7 @@ async def shift_card(callback: CallbackQuery, state: FSMContext, current_user: U
     await callback.answer()
 
 
-@router.callback_query(F.data.startswith("shift:edit:"))
+@router.callback_query(F.data.regexp(r"^shift:edit:\d+$"))
 async def shift_edit_menu(callback: CallbackQuery, state: FSMContext, current_user: User | None) -> None:
     """Меню редактирования смены."""
     await state.clear()
@@ -607,6 +608,25 @@ def _parse_local_datetime(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+_EDIT_ERRORS_RU = {
+    "End time must be after start time": "окончание должно быть позже начала.",
+    "longer than": "смена не может быть длиннее 24 часов.",
+    "in the future": "время не может быть в будущем.",
+    "still active": "активную смену редактировать нельзя.",
+    "another user": "это не ваша смена.",
+    "photos": "у смены уже 10 фото.",
+}
+
+
+def _edit_error_text(error: ValueError) -> str:
+    """Русский текст ошибки правки смены (сервис общий с веб-панелью и пишет по-английски)."""
+    message = str(error)
+    for key, text in _EDIT_ERRORS_RU.items():
+        if key in message:
+            return text
+    return message
+
+
 async def _apply_shift_edit(
     message: Message,
     state: FSMContext,
@@ -626,11 +646,11 @@ async def _apply_shift_edit(
         return
 
     async with async_session_maker() as session:
-        service = ShiftService(session)
+        service = CoreShiftService(session)
         try:
             await service.update_shift(shift_id=shift_id, user_id=current_user.id, **kwargs)
         except ValueError as e:
-            await message.answer(f"Не удалось сохранить: {e}")
+            await message.answer(f"Не удалось сохранить: {_edit_error_text(e)}")
             return
 
         shift = await session.get(WorkShift, shift_id)
@@ -710,7 +730,7 @@ async def shift_edit_photo_save(
                 file_id=file_id,
                 site_id=site_id,
             )
-            service = ShiftService(session)
+            service = CoreShiftService(session)
             await service.add_photo_to_shift(
                 shift_id=shift_id,
                 user_id=current_user.id,
@@ -718,7 +738,7 @@ async def shift_edit_photo_save(
                 local_path=local_path,
             )
         except ValueError as e:
-            await message.answer(f"Не удалось добавить фото: {e}")
+            await message.answer(f"Не удалось добавить фото: {_edit_error_text(e)}")
             return
 
         shift = await session.get(WorkShift, shift_id)

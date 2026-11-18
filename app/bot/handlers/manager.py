@@ -7,7 +7,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from sqlalchemy import select
 
-from app.bot.keyboards import BACK_BUTTON, main_menu_keyboard
+from app.bot.keyboards import BACK_BUTTON, role_menu_keyboard
 from app.core.timeutils import utc_to_local
 from app.db.models import Site, User, UserRole, WorkShift
 from app.db.repositories.shift_repository import ShiftRepository
@@ -29,7 +29,7 @@ async def back_to_main_menu(message: Message, state: FSMContext, current_user) -
         await message.answer("Доступно только менеджерам и администраторам.")
         return
     await state.clear()
-    await message.answer("Главное меню:", reply_markup=main_menu_keyboard())
+    await message.answer("Главное меню:", reply_markup=role_menu_keyboard(current_user))
 
 
 @router.message(F.text == "🌐 Веб-панель")
