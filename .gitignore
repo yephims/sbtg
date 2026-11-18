@@ -50,3 +50,6 @@ htmlcov/
 
 # git
 .git/
+
+# agent tooling
+.abacusai/
