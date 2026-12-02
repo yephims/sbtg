@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 
 from loguru import logger
@@ -26,6 +27,26 @@ class SecretFilter:
         return True
 
 
+class InterceptHandler(logging.Handler):
+    """Перенаправить записи stdlib-логирования (aiogram и др.) в loguru."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Передать запись в loguru с сохранением уровня и стека."""
+        try:
+            level: str | int = logger.level(record.levelname).name
+        except ValueError:
+            level = record.levelno
+
+        frame, depth = logging.currentframe(), 2
+        while frame is not None and frame.f_code.co_filename == logging.__file__:
+            frame = frame.f_back
+            depth += 1
+
+        logger.opt(depth=depth, exception=record.exc_info).log(
+            level, record.getMessage()
+        )
+
+
 def setup_logging() -> None:
     logger.remove()
     logger.add(
@@ -47,5 +68,15 @@ def setup_logging() -> None:
         enqueue=True,
     )
 
+    logging.basicConfig(
+        handlers=[InterceptHandler()],
+        level=settings.LOG_LEVEL,
+        force=True,
+    )
+    for name in ("aiogram", "aiogram.event", "sqlalchemy.engine", "apscheduler"):
+        stdlib_logger = logging.getLogger(name)
+        stdlib_logger.handlers = [InterceptHandler()]
+        stdlib_logger.propagate = False
 
-__all__ = ["logger", "setup_logging"]
+
+__all__ = ["InterceptHandler", "logger", "setup_logging"]
