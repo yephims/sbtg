@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
+from app.core.config import settings
 from app.core.security import consume_magic_token, hash_token, sign_session, unsign_session
 from app.db.models import User, UserRole
 from app.db.repositories.magic_token_repository import MagicTokenRepository
@@ -99,6 +100,8 @@ async def magic_login(request: Request, token: str) -> RedirectResponse:
             key=SESSION_COOKIE,
             value=signed,
             httponly=True,
+            secure=settings.WEB_BASE_URL.startswith("https://"),
+            samesite="lax",
             path="/",
         )
         return response
