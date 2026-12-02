@@ -22,6 +22,16 @@ def test_login_page_accessible() -> None:
     assert response.status_code == 200
 
 
+def test_magic_get_shows_confirm_form_without_consuming() -> None:
+    """GET волшебной ссылки (как у превью Telegram) только показывает форму входа."""
+    client = TestClient(app)
+    response = client.get("/auth/magic", params={"token": "abc123"}, follow_redirects=False)
+    assert response.status_code == 200
+    assert 'method="post"' in response.text
+    assert 'value="abc123"' in response.text
+    assert "sbtg_session" not in response.headers.get("set-cookie", "")
+
+
 def test_dashboard_requires_auth() -> None:
     """Дашборд требует авторизации (403 без сессии)."""
     client = TestClient(app)

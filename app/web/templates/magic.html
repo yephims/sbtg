@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in — SBTG{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 400px; margin: 0 auto;">
+    <h2 class="card-title">🔐 Web panel login</h2>
+    <p>Click the button below to sign in. The link is one-time and valid for 5 minutes.</p>
+    <form method="post" action="/auth/magic">
+        <input type="hidden" name="token" value="{{ token }}">
+        <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+</div>
+{% endblock %}

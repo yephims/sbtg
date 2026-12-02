@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
+from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from app.core.config import settings
@@ -71,7 +71,17 @@ async def login_page(request: Request) -> object:
 
 
 @router.get("/auth/magic")
-async def magic_login(request: Request, token: str) -> RedirectResponse:
+async def magic_confirm(request: Request, token: str) -> object:
+    """Страница подтверждения входа: токен не гасится, чтобы превью Telegram его не съело."""
+    return templates.TemplateResponse(
+        "magic.html",
+        {"request": request, "token": token},
+        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+    )
+
+
+@router.post("/auth/magic")
+async def magic_login(request: Request, token: str = Form(...)) -> RedirectResponse:
     """Потребитель волшебной ссылки: погашает токен и устанавливает куку сессии."""
     token_hash = hash_token(token)
 
@@ -94,7 +104,7 @@ async def magic_login(request: Request, token: str) -> RedirectResponse:
                 status_code=403, detail="Access for managers and administrators only"
             )
 
-        response = RedirectResponse(url="/dashboard", status_code=302)
+        response = RedirectResponse(url="/dashboard", status_code=303)
         signed = sign_session(str(user.id))
         response.set_cookie(
             key=SESSION_COOKIE,

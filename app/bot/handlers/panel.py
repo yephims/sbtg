@@ -46,5 +46,5 @@ async def cmd_panel(message: Message, current_user: User | None) -> None:
         await message.answer(
             f"🔗 Ссылка для входа в веб-панель:\n{link}\n\n"
             f"Ссылка действительна 5 минут и может быть использована один раз.",
-            disable_web_page_preview=False,
+            disable_web_page_preview=True,
         )
